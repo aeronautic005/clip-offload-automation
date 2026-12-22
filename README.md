@@ -84,26 +84,45 @@ ignore_prefixes = [".", "~", "temp", "tmp"]
 
 ---
 
-## 5. Step-by-Step Implementation Plan
+## 5. Quickstart & Usage
 
-1. **Project Setup & Config (`config.py`)**
-   - Set up `requirements.txt` and `.gitignore` (strictly ignoring OAuth secrets).
-   - Document quick 3-minute Google Cloud Console setup for Desktop OAuth `credentials.json`.
-2. **Google Drive Resumable Uploader & Verifier (`drive_client.py`)**
-   - Implement `--auth` command to run one-time browser login and save `token.json`.
-   - Implement chunked resumable upload with progress logging + local-vs-remote `md5Checksum` and `size` verification.
-3. **CapCut Render-Complete Detector (`file_ready.py`)**
-   - Filter out temp/partial files.
-   - Wait until file size stops growing for `render_settle_seconds` AND Windows releases exclusive write locks on the `.mp4`.
-4. **Native Windows Prompt & Recycle Bin Action (`prompts.py`, `state.py`)**
-   - Record verified uploads in `state.json` (with Drive web link, timestamp, MD5).
-   - Pop up native Windows confirmation dialog (`Yes` = `send2trash`, `No` = keep local and mark skipped in `state.json`).
-   - Fire Windows toast notification on upload start, verification success, or error.
-5. **Watcher Daemon & One-Shot Mode (`watcher.py`, `main.py`)**
-   - `--sync-once`: Checks export folder for any new un-uploaded exports, uploads, verifies, and prompts.
-   - `--watch`: Runs continuously in background watching for new CapCut exports.
-6. **Optional Loose Bridge (Future Enhancement)**
-   - Optional config path `sessions_dir` pointing to `nvidia-session-bundler`'s output so after trashing a CapCut export, a second button/prompt can offer to open or recycle a finished raw-clip session folder.
+### 1. Install Dependencies (Python 3.11+)
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+### 2. Create Google Cloud Desktop OAuth Credentials
+
+1. Open [Google Cloud Console](https://console.cloud.google.com/) and create a project.
+2. Enable **Google Drive API** under **APIs & Services -> Library**.
+3. Configure the **OAuth consent screen** and add your Google account under **Test users**.
+4. Go to **APIs & Services -> Credentials -> Create Credentials -> OAuth client ID** -> choose **Desktop app** -> download the JSON file.
+5. Save it as `credentials.json` in the project root (gitignored).
+
+### 3. Configure `config.toml`
+
+Copy `config.example.toml` to `config.toml` (gitignored), set `capcut_export_dir` to your CapCut export folder, and paste your Google Drive Folder ID from `https://drive.google.com/drive/folders/<FOLDER_ID>` into `target_folder_id`.
+
+### 4. Authenticate & Run
+
+```powershell
+# One-time browser sign-in (saves gitignored token.json)
+.\.venv\Scripts\python.exe -m src.main --auth
+
+# Scan export folder once, upload new exports, verify MD5, and prompt
+.\.venv\Scripts\python.exe -m src.main --sync-once
+
+# Watch continuously in the background for new CapCut exports
+.\.venv\Scripts\python.exe -m src.main --watch
+```
+
+### 5. Run Unit Tests
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest
+```
 
 ---
 
