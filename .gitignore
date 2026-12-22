@@ -1,0 +1,22 @@
+# OAuth2 secrets & local user config/state (NEVER commit)
+credentials.json
+token.json
+state.json
+config.toml
+
+# Python virtual environments & caches
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Logs & OS artifacts
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini

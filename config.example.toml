@@ -1,0 +1,25 @@
+[paths]
+# Folder where CapCut saves exported videos (detected on this PC: C:\Users\atsus\Videos)
+capcut_export_dir = 'C:\Users\atsus\Videos'
+credentials_file = "credentials.json"
+token_file = "token.json"
+state_file = "state.json"
+
+[drive]
+# Target Google Drive Folder ID (the part after /folders/ in the Drive URL)
+target_folder_id = "YOUR_GOOGLE_DRIVE_FOLDER_ID"
+# Group uploads into YYYY-MM subfolders inside target_folder_id
+organize_by_month = true
+# Resumable upload chunk size in MB (must be a positive multiple of 1 MB; 16 MB recommended)
+chunk_size_mb = 16
+
+[watcher]
+video_extensions = [".mp4", ".mov", ".mkv"]
+# Seconds file size must remain unchanged + unlocked before starting upload
+render_settle_seconds = 5
+# Poll interval (seconds) while waiting for CapCut to finish writing
+poll_interval_seconds = 1.0
+# Ignore temporary/partial filenames starting with these prefixes
+ignore_prefixes = [".", "~", "temp", "tmp"]
+# Ignore temporary/partial filenames ending with these suffixes
+ignore_suffixes = [".tmp", ".part", ".partial", ".crdownload", ".download", ".incomplete"]
