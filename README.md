@@ -1,4 +1,4 @@
-# capcut-drive-sync
+# clip-offload-automation
 
 A lightweight Windows Python automation tool that watches your **CapCut Export** folder, automatically uploads finished video exports to **Google Drive**, verifies file integrity via MD5 checksum, and pops up a quick confirmation prompt before moving the local export to the **Windows Recycle Bin**.
 
