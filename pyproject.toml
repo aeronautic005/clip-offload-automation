@@ -1,0 +1,31 @@
+[project]
+name = "capcut-drive-sync"
+version = "0.1.0"
+description = "Watch CapCut exports, upload finished videos to Google Drive with MD5 verification, and safely recycle local files."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "watchdog>=4.0.0",
+    "send2trash>=1.8.3",
+    "winotify>=1.1.0",
+    "google-api-python-client>=2.120.0",
+    "google-auth-httplib2>=0.2.0",
+    "google-auth-oauthlib>=1.2.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-v"
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501"]
