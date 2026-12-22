@@ -16,6 +16,18 @@ from typing import Callable
 
 from src.drive_client import VerificationResult
 
+__all__ = [
+    "confirm_move_to_recycle_bin",
+    "format_bytes",
+    "move_to_recycle_bin",
+    "notify_error",
+    "notify_storage_freed",
+    "notify_toast",
+    "notify_upload_started",
+    "notify_verification_failed",
+    "offer_safe_cleanup",
+]
+
 logger = logging.getLogger(__name__)
 
 APP_ID = "CapCut Drive Sync"

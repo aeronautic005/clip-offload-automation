@@ -6,6 +6,16 @@ from dataclasses import dataclass, field
 from pathlib import Path
 import tomllib
 
+__all__ = [
+    "AppConfig",
+    "ConfigError",
+    "DriveConfig",
+    "PLACEHOLDER_FOLDER_ID",
+    "PathsConfig",
+    "WatcherConfig",
+    "load_config",
+]
+
 PLACEHOLDER_FOLDER_ID = "YOUR_GOOGLE_DRIVE_FOLDER_ID"
 
 DEFAULT_VIDEO_EXTENSIONS = (".mp4", ".mov", ".mkv")

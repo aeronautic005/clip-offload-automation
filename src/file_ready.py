@@ -17,6 +17,13 @@ from typing import Callable
 
 from src.config import WatcherConfig
 
+__all__ = [
+    "is_candidate_video",
+    "is_file_unlocked",
+    "is_ignored_filename",
+    "wait_until_ready",
+]
+
 logger = logging.getLogger(__name__)
 
 # Win32 CreateFileW constants

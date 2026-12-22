@@ -10,6 +10,18 @@ import mimetypes
 from pathlib import Path
 from typing import Any
 
+__all__ = [
+    "DriveAuthError",
+    "DriveClient",
+    "DriveError",
+    "SCOPES",
+    "UploadResult",
+    "VerificationResult",
+    "authenticate",
+    "compute_file_md5",
+    "verify_upload_integrity",
+]
+
 logger = logging.getLogger(__name__)
 
 # Full Drive scope allows uploading to and creating YYYY-MM subfolders inside

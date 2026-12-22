@@ -15,6 +15,12 @@ import os
 from pathlib import Path
 from typing import Literal
 
+__all__ = [
+    "Disposition",
+    "StateStore",
+    "UploadRecord",
+]
+
 logger = logging.getLogger(__name__)
 
 Disposition = Literal["uploaded", "recycled", "kept_local"]

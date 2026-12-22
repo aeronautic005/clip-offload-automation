@@ -16,6 +16,14 @@ from src.file_ready import is_candidate_video, wait_until_ready
 from src.prompts import notify_error, notify_upload_started, offer_safe_cleanup
 from src.state import StateStore
 
+__all__ = [
+    "ProcessOutcome",
+    "list_candidate_exports",
+    "process_export",
+    "sync_once",
+    "watch_exports",
+]
+
 logger = logging.getLogger(__name__)
 
 ProcessOutcome = Literal[
