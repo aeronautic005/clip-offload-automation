@@ -2,18 +2,27 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 import hashlib
+import os
 from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
 
 from src.config import AppConfig, ConfigError, DriveConfig, PathsConfig, WatcherConfig, load_config
-from src.drive_client import UploadResult, VerificationResult, compute_file_md5, verify_upload_integrity
+from src.drive_client import (
+    DriveClient,
+    UploadResult,
+    VerificationResult,
+    compute_file_md5,
+    verify_upload_integrity,
+)
 from src.file_ready import is_candidate_video, is_ignored_filename, wait_until_ready
+from src.main import build_parser
 from src.prompts import format_bytes, offer_safe_cleanup
 from src.state import StateStore
-from src.watcher import process_export
+from src.watcher import list_candidate_exports, process_export
 
 
 # ---------------------------------------------------------------------------
@@ -347,3 +356,158 @@ def test_load_config_enforces_folder_id_except_for_auth(tmp_path: Path) -> None:
     cfg = load_config(cfg_file, require_folder_id=False)
     assert cfg.drive.organize_by_month is True
     assert cfg.drive.chunk_size_mb == 16
+
+
+# ---------------------------------------------------------------------------
+# 5. Additional edge cases (0-byte files, corrupt state, subfolder isolation,
+#    failed verification pipeline, Drive YYYY-MM folder lookup, CLI parser)
+# ---------------------------------------------------------------------------
+
+
+def test_wait_until_ready_never_accepts_zero_byte_file(tmp_path: Path) -> None:
+    empty_video = tmp_path / "placeholder.mp4"
+    empty_video.write_bytes(b"")
+
+    now = {"t": 0.0}
+    ready = wait_until_ready(
+        empty_video,
+        settle_seconds=1.0,
+        poll_interval=1.0,
+        timeout_seconds=3.0,
+        lock_checker=lambda _p: True,
+        sleep_fn=lambda s: now.__setitem__("t", now["t"] + s),
+        clock_fn=lambda: now["t"],
+    )
+    assert ready is False
+
+
+def test_state_store_recovers_gracefully_from_corrupt_json(tmp_path: Path) -> None:
+    state_file = tmp_path / "state.json"
+    state_file.write_text("{not valid json!!!", encoding="utf-8")
+
+    store = StateStore(state_file)
+    assert store.records == []
+
+
+def test_process_export_does_not_record_or_recycle_on_verification_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    export_dir = tmp_path / "Videos"
+    export_dir.mkdir()
+    video = export_dir / "bad_upload.mp4"
+    video.write_bytes(b"original local bytes")
+    md5, size = compute_file_md5(video)
+
+    cfg = AppConfig(
+        paths=PathsConfig(
+            capcut_export_dir=export_dir,
+            credentials_file=tmp_path / "credentials.json",
+            token_file=tmp_path / "token.json",
+            state_file=tmp_path / "state.json",
+        ),
+        drive=DriveConfig(target_folder_id="folder_abc"),
+        watcher=WatcherConfig(render_settle_seconds=0.0, poll_interval_seconds=0.01),
+    )
+    state = StateStore(cfg.paths.state_file)
+
+    fake_drive = MagicMock()
+    fake_drive.upload_and_verify.return_value = UploadResult(
+        drive_file_id="file_bad",
+        drive_web_link="",
+        folder_id="folder_abc",
+        verification=VerificationResult(
+            verified=False,
+            local_md5=md5,
+            remote_md5="00000000000000000000000000000000",
+            local_size=size,
+            remote_size=size,
+            reason="MD5 mismatch",
+        ),
+    )
+
+    monkeypatch.setattr("src.watcher.notify_upload_started", lambda *_a, **_k: None)
+    monkeypatch.setattr("src.prompts.notify_verification_failed", lambda *_a, **_k: None)
+    confirm_spy = MagicMock(return_value=True)
+    monkeypatch.setattr("src.prompts.confirm_move_to_recycle_bin", confirm_spy)
+
+    outcome = process_export(video, config=cfg, state=state, drive_client=fake_drive)
+
+    assert outcome == "verification_failed"
+    assert video.exists()
+    assert not state.is_already_tracked(video, md5=md5)
+    confirm_spy.assert_not_called()
+
+
+def test_list_candidate_exports_ignores_subfolders_and_sorts_oldest_first(tmp_path: Path) -> None:
+    # Sibling subfolder (e.g. NVIDIA raw clips) must never be scanned
+    nvidia_dir = tmp_path / "NVIDIA"
+    nvidia_dir.mkdir()
+    (nvidia_dir / "raw_clip.mp4").write_bytes(b"raw")
+
+    newer = tmp_path / "1222.mp4"
+    older = tmp_path / "1218.mp4"
+    older.write_bytes(b"older")
+    newer.write_bytes(b"newer")
+    os.utime(older, (1_700_000_000, 1_700_000_000))
+    os.utime(newer, (1_700_001_000, 1_700_001_000))
+
+    cfg = AppConfig(
+        paths=PathsConfig(
+            capcut_export_dir=tmp_path,
+            credentials_file=tmp_path / "credentials.json",
+            token_file=tmp_path / "token.json",
+            state_file=tmp_path / "state.json",
+        ),
+        drive=DriveConfig(target_folder_id="folder_abc"),
+    )
+
+    candidates = list_candidate_exports(tmp_path, cfg)
+    assert [p.name for p in candidates] == ["1218.mp4", "1222.mp4"]
+
+
+def test_drive_client_month_folder_reuses_and_caches_existing_folder() -> None:
+    service = MagicMock()
+    service.files.return_value.list.return_value.execute.return_value = {
+        "files": [{"id": "month_id_2026_12", "name": "2026-12"}]
+    }
+
+    client = DriveClient(service)
+    dt = datetime(2026, 12, 22)
+
+    first_id = client.get_or_create_month_folder("root_folder", dt=dt)
+    second_id = client.get_or_create_month_folder("root_folder", dt=dt)
+
+    assert first_id == "month_id_2026_12"
+    assert second_id == "month_id_2026_12"
+    # Second call hits in-memory cache without another API query
+    assert service.files.return_value.list.call_count == 1
+    service.files.return_value.create.assert_not_called()
+
+
+def test_drive_client_month_folder_creates_when_missing() -> None:
+    service = MagicMock()
+    service.files.return_value.list.return_value.execute.return_value = {"files": []}
+    service.files.return_value.create.return_value.execute.return_value = {
+        "id": "created_month_id"
+    }
+
+    client = DriveClient(service)
+    folder_id = client.get_or_create_month_folder("root_folder", dt=datetime(2026, 12, 22))
+
+    assert folder_id == "created_month_id"
+    service.files.return_value.create.assert_called_once()
+
+
+def test_cli_parser_modes_are_mutually_exclusive() -> None:
+    parser = build_parser()
+
+    assert parser.parse_args(["--auth"]).auth is True
+    assert parser.parse_args(["--sync-once"]).sync_once is True
+    assert parser.parse_args(["--watch", "-v"]).watch is True
+
+    with pytest.raises(SystemExit):
+        parser.parse_args(["--auth", "--watch"])
+
+    with pytest.raises(SystemExit):
+        parser.parse_args([])
+
